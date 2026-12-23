@@ -775,12 +775,12 @@ async function logout(){
 
 function buildNav(){
   const items=role==='admin'
-    ? [['dashboard','Visão geral'],['agent','Agente ADM'],['fleet','Frotas'],['training-demands','Demandas de Treinamento'],['skills','Habilidades'],['week','Planejamento semanal'],['instructor-test','Testar Instrutor'],['team','Equipe'],['users','Usuários']]
+    ? [['dashboard','Visão geral'],['agent','Agente ADM'],['fleet','Frotas'],['training-demands','Demandas de Treinamento'],['curriculum','Trilha TDV'],['skills','Habilidades'],['week','Planejamento semanal'],['instructor-test','Testar Instrutor'],['team','Equipe'],['users','Usuários']]
     : role==='consultant'
       ? [['fleet','Acompanhamento de Frotas'],['training-demands','Demandas de Treinamento']]
       : instructorSimulationMode
-        ? [['dashboard','Minha semana'],['fleet','Frotas'],['skills','Minhas habilidades'],['week','Planejamento'],['backAdmin','← Voltar ao ADM']]
-        : [['dashboard','Minha semana'],['fleet','Frotas'],['skills','Minhas habilidades'],['week','Planejamento']];
+        ? [['dashboard','Minha semana'],['fleet','Frotas'],['curriculum','Trilha TDV'],['skills','Minhas habilidades'],['week','Planejamento'],['backAdmin','← Voltar ao ADM']]
+        : [['dashboard','Minha semana'],['fleet','Frotas'],['curriculum','Trilha TDV'],['skills','Minhas habilidades'],['week','Planejamento']];
 
   const nav=document.getElementById('nav');
   nav.innerHTML='';
@@ -929,6 +929,7 @@ function go(p){
   document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.p===p));
   if(p==='dashboard')renderDashboard();
   if(p==='agent')renderAgent();if(p==='fleet')renderFleet();if(p==='training-demands')renderTrainingDemands();
+  if(p==='curriculum')renderCurriculum();
   if(p==='skills')renderSkills();
   if(p==='week')renderWeek();
   if(p==='instructor-test')renderInstructorTest();
@@ -4082,7 +4083,8 @@ function printFleetQr(id){
   const m=fleetPrototype.find(x=>Number(x.id)===Number(id));if(!m)return;
   const url=fleetCheckUrl(m),qrSrc=window.location.origin+'/api/fleet-qr?data='+encodeURIComponent(url);
   const w=window.open('','_blank');if(!w)return alert('O navegador bloqueou a janela de impressão.');
-  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>QR Fleet Check '+esc(m.codigo)+'</title><style>body{font-family:Arial,sans-serif;margin:0;padding:24px;color:#111}.label{width:360px;border:2px solid #111;border-radius:16px;padding:18px;text-align:center}.brand{font-weight:900;font-size:18px}.code{font-size:28px;font-weight:900;margin:12px 0 4px}.model{font-size:18px}.meta{margin:8px 0 14px;color:#555}.qr{width:260px;height:260px}.hint{font-size:13px;line-height:1.4;margin-top:10px}</style></head><body><div class="label"><div class="brand">IRMEN • FLEET CHECK</div><div class="code">'+esc(m.codigo)+'</div><div class="model">'+esc(m.modelo)+'</div><div class="meta">'+esc(fleetFamily(m))+' • '+esc(m.tipoPropulsao||'Mecânico')+'</div><img class="qr" src="'+qrSrc+'"><div class="hint"><b>Leia o QR Code para registrar o turno desta máquina.</b><br>O equipamento será identificado automaticamente.</div></div></body></html>');
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>QR Fleet Check '+esc(m.codigo)+'</title><style>body{font-family:Arial,sans-serif;margin:0;padding:24px;color:#111}.label{width:360px;border:2px solid #111;border-radius:16px;padding:18px;text-align:center}.brand{font-weight:900;font-size:18px}.code{font-size:28px;font-weight:900;margin:12px 0 4px}.model{font-size:18px}.meta{margin:8px 0 14px;color:#555}.qr{width:260px;height:260px}.hint{font-size:13px;line-height:1.4;margin-top:10px}</style></head><body><div class="label"><div class="brand">IRMEN • FLEET CHECK</div><div class="code">'+esc(m.codigo)+'</div><div class="model">'+esc(m.modelo)+'</div><div class="meta">'+esc(fleetFamily(m))+' • '+esc(m.tipoPropulsao||'Mecânico')+'</div><img class="qr" src="'+qrSrc+'"><div class="hint"><b>Leia o QR Code para registrar o turno desta máquina.</b><br>O equipamento será identificado automaticamente.</div></div><script src="/curriculum.js"></script>
+</body></html>');
   w.document.close();w.focus();setTimeout(()=>w.print(),400);
 }
 

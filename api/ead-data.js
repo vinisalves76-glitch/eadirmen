@@ -193,6 +193,47 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ ok: true });
     }
 
+    if (action === 'import-curriculum') {
+      requireAdmin(profile);
+      const rows = body.rows;
+      if (!Array.isArray(rows) || !rows.length || rows.length > 350) return res.status(400).json({ error: 'Lote inválido.' });
+      const crypto = require('crypto');
+      const validRoles = ['I','II','III','IV','V'];
+      const domains = ['Segurança e ambiente','Mecânica geral','Ferramentas e metrologia','Gestão e comunicação','Hidráulica','Elétrica e eletrônica','Motor diesel','Transmissão e rodagem','Ar-condicionado','Manutenção e diagnóstico'];
+      const normalized = [];
+      const seen = new Set();
+      for (const r of rows) {
+        if (!r || typeof r.titulo !== 'string' || !r.titulo.trim() || r.titulo.length > 500 ||
+            !validRoles.includes(r.role) || !domains.includes(r.domain) ||
+            !Array.isArray(r.cargos) || !r.cargos.length || r.cargos.some(c=>!validRoles.includes(c)) ||
+            !Number.isInteger(r.sequence) || r.sequence < 1 || r.sequence > 350 ||
+            !/^(\d{3,5})?$/.test(String(r.codigo || ''))) return res.status(400).json({ error: 'Registro curricular inválido.' });
+        const key = JSON.stringify([String(r.codigo || ''),r.titulo.trim()]);
+        const id = 100000000000000 + parseInt(crypto.createHash('sha256').update(key).digest('hex').slice(0,12),16);
+        if (seen.has(id)) return res.status(400).json({ error: 'Registro repetido no lote.' });
+        seen.add(id);
+        normalized.push({id, title:r.titulo.trim(), level:r.role==='I'?'Básica':r.role==='II'?'Intermediária':r.role==='III'?'Média':'Avançada',
+          owner:'', duration:'A definir', status:'Planejamento', progress:0, objective:'', development:'',
+          materials:[], noMaterials:false, productionOutputs:[], legacyProductionComplete:false,
+          workflow:{production:'Não iniciado',review:'Não iniciado',finalization:'Não iniciado'},
+          curriculum:{code:String(r.codigo || ''),role:r.role,roles:r.cargos,domain:r.domain,sequence:r.sequence,
+            stage:(r.codigo==='110'||r.proposta===true&&r.titulo==='Introdução às máquinas pesadas SANY')?'Integração':'Mecânico '+r.role,
+            validation:clean(r.validation,100),proposed:r.proposta===true,kind:Number(r.kind)||0},
+          source:'Matriz TDV / proposta pedagógica'});
+      }
+      const refs = normalized.map(r=>db.collection(col('skills')).doc(String(r.id)));
+      const existing = await db.getAll(...refs);
+      const batch = db.batch();
+      let created=0;
+      normalized.forEach((r,i)=>{
+        if (existing[i].exists) return;
+        batch.create(refs[i], {...r,updatedAt:nowIso(),audit:trace(profile,'Habilidade curricular')});
+        created++;
+      });
+      if (created) await batch.commit();
+      return res.status(200).json({ok:true,created,skipped:normalized.length-created});
+    }
+
     if (action === 'upsert-skill') {
       const skill = body.skill && typeof body.skill === 'object' ? body.skill : null;
       if (!skill || !Number.isFinite(Number(skill.id))) return res.status(400).json({ error: 'Habilidade invalida.' });
