@@ -6,7 +6,7 @@ function renderCurriculum(){
   document.getElementById('currStats').textContent=rows.length+' registros na trilha';
   if(role==='admin'){
     const admin=document.getElementById('currAdmin');
-    admin.innerHTML='<div class="section"><h3>Importar matriz preparada</h3><p class="muted">A importação cria apenas registros novos. Dados existentes são preservados.</p><input type="file" id="currFile" accept=".json,application/json"><p id="currMessage" role="status"></p><button class="btn btn-primary" id="currImport" disabled>Importar registros</button></div>';
+    admin.innerHTML='<div class="section"><h3>Importar matriz preparada</h3><p class="muted">A importação cria apenas registros novos. Dados existentes são preservados.</p><label><input type="checkbox" id="currReorder"> Atualizar somente a ordem dos registros existentes</label><br><input type="file" id="currFile" accept=".json,application/json"><p id="currMessage" role="status"></p><button class="btn btn-primary" id="currImport" disabled>Importar registros</button></div>';
     let pending=null;
     const msg=document.getElementById('currMessage'), button=document.getElementById('currImport');
     document.getElementById('currFile').onchange=async e=>{
@@ -22,9 +22,9 @@ function renderCurriculum(){
       if(!pending)return;
       button.disabled=true;msg.textContent='Importando...';
       try{
-        const result=await eadDataApi({action:'import-curriculum',rows:pending});
+        const result=await eadDataApi({action:'import-curriculum',rows:pending,reorder:document.getElementById('currReorder').checked});
         await loadStructuredEadData();renderCurriculum();
-        document.getElementById('currMessage').textContent=result.created+' criados; '+result.skipped+' já existentes.';
+        document.getElementById('currMessage').textContent=result.reordered ? result.reordered+' posições atualizadas.' : result.created+' criados; '+result.skipped+' já existentes.';
       }catch(err){msg.textContent=err.message;button.disabled=false;}
     };
   }
