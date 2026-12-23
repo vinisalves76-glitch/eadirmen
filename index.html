@@ -1305,7 +1305,7 @@ function renderDashboard(){
 
   if(role==='admin'){
     header('Visão geral do projeto','Acompanhe a produção das microaulas EAD.');
-    const skills=data.skills;
+    const skills=data.skills.filter(s=>!s.curriculum?.hidden);
     const done=skills.filter(s=>s.status==='Concluída').length;
     const rev=skills.filter(s=>s.status==='Em revisão').length;
     const prod=skills.filter(s=>s.status==='Em produção').length;
@@ -1767,7 +1767,7 @@ function skillCard(s){
 function renderSkills(){
   header(role==='admin'?'Habilidades':'Minhas habilidades',role==='admin'?'Crie, edite, ordene e acompanhe todas as habilidades.':'Desenvolva o planejamento das habilidades atribuídas a você.');
   const instructorName=currentInstructorDataName();
-  let skills=role==='admin'?data.skills:data.skills.filter(s=>s.owner===instructorName);
+  let skills=(role==='admin'?data.skills:data.skills.filter(s=>s.owner===instructorName)).filter(s=>!s.curriculum?.hidden);
   document.getElementById('content').innerHTML=
     instructorDataLinkNotice()+
     instructorSimulationBanner()+

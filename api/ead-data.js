@@ -233,6 +233,12 @@ module.exports = async function handler(req, res) {
               changes['curriculum.displayTitle'] = clean(rows[i].displayTitle,160);
               changes['curriculum.priority'] = rows[i].priority;
             }
+            if (rows[i].curated === true && typeof rows[i].hidden === 'boolean') {
+              changes['curriculum.hidden'] = rows[i].hidden;
+              if (!rows[i].hidden && !r.curriculum.code && rows[i].priority === 1) {
+                changes['curriculum.validation'] = 'Treinamento existente · código não localizado';
+              }
+            }
             batch.update(refs[i], changes);
             reordered++;
           }
