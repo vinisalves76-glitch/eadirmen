@@ -1767,7 +1767,7 @@ function skillCard(s){
 function renderSkills(){
   header(role==='admin'?'Habilidades':'Minhas habilidades',role==='admin'?'Crie, edite, ordene e acompanhe todas as habilidades.':'Desenvolva o planejamento das habilidades atribuídas a você.');
   const instructorName=currentInstructorDataName();
-  let skills=(role==='admin'?data.skills:data.skills.filter(s=>s.owner===instructorName)).filter(s=>!s.curriculum?.hidden);
+  let skills=(role==='admin'?data.skills:data.skills.filter(s=>s.owner===instructorName)).filter(s=>!s.curriculum?.hidden).sort((a,b)=>(a.curriculum?.priority||999)-(b.curriculum?.priority||999)||(a.curriculum?.sequence||9999)-(b.curriculum?.sequence||9999));
   document.getElementById('content').innerHTML=
     instructorDataLinkNotice()+
     instructorSimulationBanner()+
