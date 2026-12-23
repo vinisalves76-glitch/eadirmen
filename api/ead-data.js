@@ -116,6 +116,17 @@ module.exports = async function handler(req, res) {
   try {
     const { db, profile } = await requireUser(req);
 
+    if (req.method === 'GET' && String(req.query?.revision || '') === '1') {
+      const revision = {};
+      await Promise.all(['skills','plans'].map(async name => {
+        const ref=db.collection(col(name));
+        const [latest,count]=await Promise.all([ref.orderBy('updatedAt','desc').limit(1).get(),ref.count().get()]);
+        const doc=latest.docs[0];
+        revision[name]=[count.data().count,doc?.id||'',doc?.data()?.updatedAt||''];
+      }));
+      return res.status(200).json({ok:true,revision});
+    }
+
     if (req.method === 'GET') {
       const structured = await listStructured(db);
       const shared = await db.collection('sistema').doc('sharedData').get();

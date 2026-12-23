@@ -471,7 +471,7 @@ let eadStructuredNeedsMigration=false;
 async function eadDataApi(body=null){
   const user=auth.currentUser;
   if(!user)throw new Error('Sua sessão expirou. Entre novamente.');
-  const token=await user.getIdToken(true);
+  const token=await user.getIdToken();
   const options={headers:{'Authorization':'Bearer '+token}};
   if(body){
     options.method='POST';
@@ -1300,6 +1300,96 @@ function renderFleetIntelligencePanel(){
   '</div>';
 }
 
+let tdvQueueView='pending';
+let tdvQueueLimit=8;
+function tdvQueueItems(){
+  const name=currentInstructorDataName();
+  return (data.skills||[]).filter(s=>s.curriculum && !s.curriculum.hidden).map(s=>{
+    const metrics=skillWorkflowMetrics(s);
+    return {skill:s,metrics,assigned:!!name && s.owner===name,done:metrics.currentIndex>=5 || s.status==='Concluída'};
+  }).sort((a,b)=>(a.skill.curriculum.priority||999)-(b.skill.curriculum.priority||999)||
+    (a.skill.curriculum.sequence||9999)-(b.skill.curriculum.sequence||9999));
+}
+function tdvQueueTitle(s){
+  return (s.curriculum?.code?'TDV '+s.curriculum.code+' · ':'')+(s.curriculum?.displayTitle||s.title);
+}
+function setTdvQueueView(view){
+  tdvQueueView=view;tdvQueueLimit=8;
+  if(currentPage==='skills')renderSkills();else if(currentPage==='dashboard')renderDashboard();
+}
+function expandTdvQueue(){
+  tdvQueueLimit+=25;
+  if(currentPage==='skills')renderSkills();else if(currentPage==='dashboard')renderDashboard();
+}
+function inspectTdvQueue(id){
+  const s=(data.skills||[]).find(x=>Number(x.id)===Number(id));
+  if(!s||s.curriculum?.hidden)return;
+  if(role==='admin'||s.owner===currentInstructorDataName()){openSkill(s.id);return;}
+  const c=s.curriculum||{},m=skillWorkflowMetrics(s);
+  document.getElementById('modalContent').innerHTML=
+    '<div class="section-head"><h3>'+esc(tdvQueueTitle(s))+'</h3><button class="btn btn-soft" onclick="closeModal()">Fechar</button></div>'+
+    '<p>Cargo de origem: <b>'+esc(c.role||'—')+'</b> · Área: '+esc(c.domain||'—')+'</p>'+
+    '<p>Responsável: '+esc(s.owner||'Não atribuído')+'</p>'+
+    '<p>Etapa: '+esc(m.currentIndex<5?m.labels[m.currentIndex]:'Concluída')+'</p>'+
+    '<p class="muted">'+esc(s.objective||'Objetivo ainda não registrado.')+'</p>';
+  showModal();
+}
+function renderTdvQueue(){
+  const all=tdvQueueItems(), pending=all.filter(x=>!x.done), assigned=pending.filter(x=>x.assigned);
+  const priorities=pending.filter(x=>x.skill.curriculum.priority);
+  const filtered=tdvQueueView==='assigned'?assigned:tdvQueueView==='priority'?priorities:pending;
+  const controls=[['pending','Fila TDV',pending.length],['priority','Prioridades do gerente',priorities.length],['assigned','Minhas atribuições',assigned.length]]
+    .map(([key,label,count])=>'<button class="btn '+(tdvQueueView===key?'btn-primary':'btn-soft')+'" onclick="setTdvQueueView(\''+key+'\')">'+label+' ('+count+')</button>').join(' ');
+  const cards=filtered.slice(0,tdvQueueLimit).map((item,index)=>{
+    const s=item.skill,c=s.curriculum,m=item.metrics;
+    const stage=m.currentIndex<5?m.labels[m.currentIndex]:'Concluída';
+    return '<div class="next-action-card info"><div class="priority">'+(c.priority?'Prioridade '+c.priority+' · Gerência':'Ordem da trilha '+esc(c.sequence))+'</div>'+
+      '<h4>'+esc(tdvQueueTitle(s))+'</h4><p>'+esc(c.stage||('Mecânico '+c.role))+' · '+esc(c.domain||'')+'</p>'+
+      '<p>Responsável: <b>'+esc(s.owner||'Não atribuído')+'</b> · Etapa: '+esc(stage)+'</p>'+
+      '<div class="action"><span class="muted">'+m.progress+'% concluído</span><button class="btn btn-soft" onclick="inspectTdvQueue('+Number(s.id)+')">'+(role==='admin'||item.assigned?'Abrir habilidade':'Ver habilidade')+'</button></div></div>';
+  }).join('');
+  return '<div class="section"><div class="section-head"><div><h3>Fila de produção TDV</h3><div class="muted">Sincronizada com a Trilha TDV. As prioridades do gerente aparecem primeiro.</div></div><button class="btn btn-soft" onclick="go(\'curriculum\')">Abrir Trilha TDV</button></div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">'+controls+'</div>'+
+    '<div class="muted">'+all.length+' habilidades na trilha · '+(all.length-pending.length)+' concluídas · '+assigned.length+' pendentes atribuídas a você</div>'+
+    '<div class="next-action-grid" style="margin-top:12px">'+(cards||'<div class="next-action-empty">Nenhuma habilidade neste filtro.</div>')+'</div>'+
+    (filtered.length>tdvQueueLimit?'<button class="btn btn-soft" style="margin-top:12px" onclick="expandTdvQueue()">Mostrar mais</button>':'')+'</div>';
+}
+
+let tdvRevisionKey='';
+let tdvRefreshing=false;
+async function refreshTdvQueue(){
+  const page=currentPage;
+  if(!eadStructuredLoaded||!auth.currentUser||instructorSimulationMode||!['admin','instructor'].includes(role)||
+     !['dashboard','skills','curriculum'].includes(page)||!document.getElementById('modal')?.classList.contains('hidden')||tdvRefreshing||document.hidden||document.getElementById('currFile')?.files?.length||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))return;
+  tdvRefreshing=true;
+  try{
+    const token=await auth.currentUser.getIdToken();
+    const response=await fetch('/api/ead-data?revision=1',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+    if(!response.ok)return;
+    const result=await response.json();
+    const key=JSON.stringify([auth.currentUser?.uid,result.revision]);
+    if(!result.ok||key===tdvRevisionKey)return;
+    const fresh=await eadDataApi();
+    if(currentPage!==page||!document.getElementById('modal')?.classList.contains('hidden')||!Array.isArray(fresh.skills))return;
+    data={skills:fresh.skills,plans:Array.isArray(fresh.plans)?fresh.plans:[],people:Array.isArray(fresh.people)?fresh.people:[],trainingDemands:Array.isArray(fresh.trainingDemands)?fresh.trainingDemands:[]};
+    tdvRevisionKey=key;
+    cacheLocal();
+    if(page==='dashboard')renderDashboard();
+    if(page==='skills')renderSkills();
+    if(page==='curriculum'){
+      const selected=document.getElementById('currRole')?.value||'';
+      const search=document.getElementById('currSearch')?.value||'';
+      renderCurriculum();
+      const roleSelect=document.getElementById('currRole'),input=document.getElementById('currSearch');
+      if(roleSelect&&input){roleSelect.value=selected;input.value=search;input.dispatchEvent(new Event('input'));}
+    }
+  }catch(err){console.warn('Atualização da fila TDV indisponível.',err);}
+  finally{tdvRefreshing=false;}
+}
+window.addEventListener('focus',refreshTdvQueue);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshTdvQueue();});
+setInterval(refreshTdvQueue,90000);
+
 function renderDashboard(){
   const instructorName=currentInstructorDataName();
 
@@ -1311,29 +1401,13 @@ function renderDashboard(){
     const prod=skills.filter(s=>s.status==='Em produção').length;
     const weekly=data.plans.length;
     document.getElementById('content').innerHTML=
-      renderTrainingAnalyticsPanel()+
+      renderTdvQueue()+renderTrainingAnalyticsPanel()+
       '<div class="section"><div class="section-head"><h3>Andamento das habilidades</h3></div><div class="grid">'+(skills.length?skills.map(skillCard).join(''):'<div class="empty">Nenhuma habilidade cadastrada.</div>')+'</div></div>';
     return;
   }
 
-  const firstName=currentUserFirstName();
-  header(greetingByTime()+', '+firstName+' 👋','Vamos programar sua semana. Veja primeiro o que precisa da sua atenção e continue exatamente de onde parou.');
-  const skills=data.skills.filter(s=>s.owner===instructorName);
-  const priority=instructorPrioritySkills(instructorName);
-  const top=priority[0]||null;
-  const remaining=priority.slice(1,4);
-  const done=skills.filter(s=>skillWorkflowMetrics(s).currentIndex>=5).length;
-  const weeklyIds=new Set(data.plans.filter(p=>p.person===instructorName).map(p=>Number(p.skillId)));
-  const weekly=skills.filter(s=>weeklyIds.has(Number(s.id)));
-
-  document.getElementById('content').innerHTML=
-    instructorDataLinkNotice()+
-    instructorSimulationBanner()+
-    renderInstructorPriorityCard(top)+
-    '<div class="cards"><div class="card"><div class="muted">Entregas da semana</div><div class="metric">'+weekly.length+'</div></div><div class="card"><div class="muted">Em andamento</div><div class="metric">'+priority.length+'</div></div><div class="card"><div class="muted">Concluídas</div><div class="metric">'+done+'</div></div><div class="card"><div class="muted">Progresso da prioridade</div><div class="metric">'+(top?top.metrics.progress:100)+'%</div></div></div>'+
-    '<div class="section"><div class="section-head"><div><h3>Próximas entregas</h3><div class="muted">Depois da prioridade principal, estas são as próximas habilidades na fila.</div></div><button class="btn btn-soft" onclick="go(\'skills\')">Ver todas</button></div>'+
-      (remaining.length?'<div class="next-action-grid">'+remaining.map(item=>'<div class="next-action-card info"><div class="priority">'+(item.planned?'Meta da semana':'Fila de trabalho')+'</div><h4>'+esc(item.skill.title)+'</h4><p>Etapa atual: <b>'+esc(item.metrics.labels[item.metrics.currentIndex])+'</b> • '+item.metrics.progress+'%</p><p>'+esc(instructorNextActionText(item.metrics))+'</p><div class="action"><span class="muted">'+esc(item.skill.duration||'')+'</span><button class="btn btn-soft" onclick="openSkill('+item.skill.id+')">Abrir</button></div></div>').join('')+'</div>':'<div class="next-action-empty">Sem outras entregas pendentes neste momento.</div>')+
-    '</div>';
+  header(greetingByTime()+', '+currentUserFirstName()+' 👋','Acompanhe a produção e as prioridades da Trilha TDV.');
+  document.getElementById('content').innerHTML=instructorDataLinkNotice()+instructorSimulationBanner()+renderTdvQueue();
 }
 
 function ensureSkillWorkflow(s){
@@ -1362,7 +1436,7 @@ function skillWorkflowMetrics(s){
 
   const objectiveOk=String(s.objective||'').trim().length>0;
   const developmentOk=String(s.development||'').trim().length>0;
-  const durationOk=String(s.duration||'').trim().length>0;
+  const durationOk=!!String(s.duration||'').trim() && !/^a definir$/i.test(String(s.duration||'').trim());
   const planningScore=[objectiveOk,developmentOk,durationOk].filter(Boolean).length/3;
   const planningDone=objectiveOk&&developmentOk&&durationOk;
 
@@ -1771,6 +1845,7 @@ function renderSkills(){
   document.getElementById('content').innerHTML=
     instructorDataLinkNotice()+
     instructorSimulationBanner()+
+    (role!=='admin'?renderTdvQueue():'')+
     '<div class="section"><div class="section-head"><h3>Lista de habilidades</h3>'+(role==='admin'?'<button class="btn btn-primary" onclick="newSkill()">+ Nova habilidade</button>':'')+'</div><div class="grid">'+(skills.length?skills.map(skillCard).join(''):'<div class="empty">Nenhuma habilidade atribuída a você.</div>')+'</div></div>';
 }
 function openSkill(id){
@@ -3547,6 +3622,7 @@ function renderFleetTable(){
 
 async function renderFleet(){
   if(!fleetDataLoaded&&!fleetDataLoading) await loadFleetData();
+  if(currentPage!=='fleet')return;
   const firstName=currentUserFirstName();
   if(role==='consultant'){
     header(greetingByTime()+', '+firstName+' 👋','Estas são as prioridades do seu acompanhamento. Resolva primeiro o que exige ação e consulte a frota completa somente quando precisar.');
