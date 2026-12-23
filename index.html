@@ -775,12 +775,12 @@ async function logout(){
 
 function buildNav(){
   const items=role==='admin'
-    ? [['dashboard','Visão geral'],['agent','Agente ADM'],['fleet','Frotas'],['training-demands','Demandas de Treinamento'],['skills','Habilidades'],['pop','POP Técnico'],['week','Planejamento semanal'],['instructor-test','Testar Instrutor'],['team','Equipe'],['users','Usuários']]
+    ? [['dashboard','Visão geral'],['agent','Agente ADM'],['fleet','Frotas'],['training-demands','Demandas de Treinamento'],['skills','Habilidades'],['week','Planejamento semanal'],['instructor-test','Testar Instrutor'],['team','Equipe'],['users','Usuários']]
     : role==='consultant'
       ? [['fleet','Acompanhamento de Frotas'],['training-demands','Demandas de Treinamento']]
       : instructorSimulationMode
         ? [['dashboard','Minha semana'],['fleet','Frotas'],['skills','Minhas habilidades'],['week','Planejamento'],['backAdmin','← Voltar ao ADM']]
-        : [['dashboard','Minha semana'],['fleet','Frotas'],['skills','Minhas habilidades'],['pop','POPs'],['week','Planejamento']];
+        : [['dashboard','Minha semana'],['fleet','Frotas'],['skills','Minhas habilidades'],['week','Planejamento']];
 
   const nav=document.getElementById('nav');
   nav.innerHTML='';
