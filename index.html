@@ -29,8 +29,16 @@ let currentPage='board', role='', sessionGeneration=0;
 const htm=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function header(t,s){document.getElementById('pageTitle').textContent=t;document.getElementById('pageSub').textContent=s;}
 async function requestApi(path,body){const u=auth.currentUser;if(!u)throw Error('Entre novamente.');const headers={Authorization:'Bearer '+await u.getIdToken()};if(body)headers['Content-Type']='application/json';const r=await fetch(path,{method:body?'POST':'GET',headers,...(body?{body:JSON.stringify(body)}:{})});const d=await r.json();if(!r.ok)throw Error(d.error||'Falha na solicitação.');return d;}
-function go(p){if(!['board','trail','users'].includes(p))p='board';if(p==='users'&&role!=='admin')p='board';currentPage=p;document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));if(p==='board')window.renderProductionBoard();if(p==='trail')window.renderProductionTrail();if(p==='users')renderUsers();}
-function nav(){const el=document.getElementById('nav');el.innerHTML='';const pages=[['board','Kanban de produção'],['trail','Trilha TDV']];if(role==='admin')pages.push(['users','Usuários']);for(const [p,l] of pages){const b=document.createElement('button');b.textContent=l;b.dataset.page=p;b.onclick=()=>go(p);el.append(b);}}
+function go(p){
+  const management=['overview','team','planning','analysis','skills'];
+  if(!['board','trail','users',...management].includes(p) || (p==='users'&&role!=='admin') || (management.includes(p)&&!['admin','manager'].includes(role)))p='board';
+  currentPage=p;document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));
+  if(p==='board')return window.renderProductionBoard();
+  if(p==='trail')return window.renderProductionTrail();
+  if(p==='users')return renderUsers();
+  return window.renderManagement(p);
+}
+function nav(){const el=document.getElementById('nav');el.innerHTML='';const pages=['admin','manager'].includes(role)?[['overview','Visão geral'],['board','Kanban de produção'],['planning','Planejamento semanal'],['skills','Habilidades'],['trail','Trilha TDV'],['team','Equipe'],['analysis','Agente ADM']]:[['board','Kanban de produção'],['trail','Trilha TDV']];if(role==='admin')pages.push(['users','Usuários']);for(const [p,l] of pages){const b=document.createElement('button');b.textContent=l;b.dataset.page=p;b.onclick=()=>go(p);el.append(b);}}
 document.getElementById('login-form').onsubmit=async e=>{e.preventDefault();const error=document.getElementById('login-error');error.textContent='';try{await auth.signInWithEmailAndPassword(document.getElementById('email').value.trim(),document.getElementById('password').value);}catch(_){error.textContent='Não foi possível entrar. Confira o e-mail e a senha.';}};
 document.getElementById('reset').onclick=async()=>{const error=document.getElementById('login-error'),email=document.getElementById('email').value.trim();if(!email){error.textContent='Informe seu e-mail primeiro.';return;}try{await auth.sendPasswordResetEmail(email);error.textContent='Se a conta existir, você receberá um e-mail de recuperação.';}catch(_){error.textContent='Não foi possível solicitar a recuperação.';}};
 document.getElementById('logout').onclick=()=>auth.signOut();
@@ -54,9 +62,10 @@ auth.onAuthStateChanged(async u=>{
   if(!u){document.getElementById('app').classList.add('hidden');document.getElementById('login').classList.remove('hidden');return;}
   try{const d=await requestApi('/api/production-board');if(n!==sessionGeneration)return;
     role=d.me.role;document.getElementById('profileName').textContent=d.me.name||u.email;document.getElementById('profileRole').textContent='Perfil de produção · '+({admin:'ADM',manager:'Gerente',instructor:'Instrutor',designer:'Designer'}[role]||role);
-    document.getElementById('login').classList.add('hidden');document.getElementById('app').classList.remove('hidden');nav();go('board');
+    document.getElementById('login').classList.add('hidden');document.getElementById('app').classList.remove('hidden');nav();go(['admin','manager'].includes(role)?'overview':'board');
   }catch(e){if(n!==sessionGeneration)return;document.getElementById('login-error').textContent=e.message;await auth.signOut();}
 });
 </script>
 <script src="/production-board.js"></script>
+<script src="/management.js"></script>
 </body></html>

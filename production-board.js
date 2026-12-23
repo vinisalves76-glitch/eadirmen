@@ -93,7 +93,7 @@
     const edit=(instruct&&c.stage==='storyboard')||(design&&c.stage==='design');
     const review=manage()&&['review_story','review_final'].includes(c.stage);
     const d=modal('<div class="pb-actions"><span class="pb-tag">'+h(title(c.stage))+'</span></div><h2>'+h(c.skill.title)+'</h2><p class="pb-muted">'+h(c.skill.domain)+' · '+h(c.skill.level)+' · '+h(c.skill.code)+'</p>'+
-      '<button class="btn btn-soft" data-select>Trabalhar neste treinamento</button>'+
+      (c.plannedDate?'<p class="pb-muted">Planejado para '+h(c.plannedDate.split('-').reverse().join('/'))+'</p>':'')+'<button class="btn btn-soft" data-select>Trabalhar neste treinamento</button>'+
       (manage()?'<label>Instrutor</label><select id="pb-inst">'+options('instructor',c.instructorUid)+'</select><label>Designer</label><select id="pb-des">'+options('designer',c.designerUid)+'</select><div class="pb-actions"><button class="btn btn-soft" data-assign>Salvar responsáveis</button></div>':'')+
       '<p class="pb-link">'+[['Storyboard',c.storyLink],['Treinamento',c.finalLink]].filter(x=>x[1]&&/^https:\/\//i.test(x[1])).map(([l,url])=>'<a target="_blank" rel="noopener noreferrer" href="'+h(url)+'">'+l+'</a>').join(' · ')+'</p>'+
       (edit?'<label>Link HTTPS '+(instruct?'do storyboard':'do treinamento')+'</label><input id="pb-link" type="url" value="'+h(instruct?c.storyLink:c.finalLink)+'" placeholder="https://…"><div class="pb-actions"><button class="btn btn-soft" data-save>Salvar link</button><button class="btn btn-primary" data-submit>Enviar para aprovação</button></div>':'')+
@@ -147,6 +147,7 @@
       el.querySelector('#tr-search').oninput=drawTrail;el.querySelector('#tr-level').onchange=drawTrail;drawTrail();
     } catch(e){if(currentPage==='trail')el.innerHTML='<p class="error">'+h(e.message)+'</p>';}
   }
+  window.openProductionCard=open;
   window.renderProductionTrail=trail;
   window.renderProductionBoard=load;
 })();

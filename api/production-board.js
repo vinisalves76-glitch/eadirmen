@@ -120,7 +120,14 @@ module.exports=async function(req,res) {
       const c={...initial(id,ss.data()),...(!cs.exists && ss.data().owner===oldOwner?{instructorUid:oldUid}:{}),...(cs.exists?cs.data():{})};
       if (Number(b.version)!==c.version) fail(409,'Este cartão mudou. Atualize o painel e tente novamente.');
       let note='', event='';
-      if (action==='assign') {
+      if (action==='plan') {
+        if (!manager) fail(403,'Somente gerente ou ADM pode planejar.');
+        const date=String(b.date||'');
+        if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date+'T12:00:00Z')) ||
+            (date && new Date(date+'T12:00:00Z').toISOString().slice(0,10)!==date))) fail(400,'Data inválida.');
+        c.plannedDate=date; c.planNote=clean(b.note,1000);
+        note=c.planNote; event=date?'Planejamento atualizado':'Data de planejamento retirada';
+      } else if (action==='assign') {
         Object.assign(c,assignment); event='Responsáveis atualizados';
       } else if (action==='start') {
         if (role!=='instructor'||c.instructorUid!==uid||c.stage!=='backlog') fail(403,'Início indisponível.');
