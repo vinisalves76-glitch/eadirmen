@@ -36,6 +36,16 @@ async function identity(req) {
   if (!role) fail(403,'Sem acesso à produção EAD.');
   return {db,uid:decoded.uid,role,name:clean(p.nome||'Equipe EAD',160)};
 }
+function uniqueInstructor(users, owner) {
+  if (!owner) return '';
+  const matches=users.filter(d=>d.data().nome===owner && roleOf(d.data())==='instructor');
+  return matches.length===1?matches[0].id:'';
+}
+async function legacyInstructor(db, owner) {
+  if (!owner) return '';
+  const s=await db.collection('usuarios').where('nome','==',owner).get();
+  return uniqueInstructor(s.docs,owner);
+}
 function visibleSkill(s) { return s && !s.curriculum?.hidden; }
 function skillView(s,id) {
   return {id:String(id),title:clean(s.curriculum?.displayTitle||s.title||'Habilidade',500),
@@ -53,13 +63,27 @@ module.exports=async function(req,res) {
       if (manager) {
         const [ss,cs,us]=await Promise.all([skills.orderBy('id').limit(2000).get(),cards.get(),db.collection('usuarios').get()]);
         const byId=new Map(cs.docs.map(d=>[d.id,d.data()]));
-        docs=ss.docs.filter(d=>visibleSkill(d.data())).map(d=>({...initial(d.id,d.data()),...byId.get(d.id),skill:skillView(d.data(),d.id)}));
+        docs=ss.docs.filter(d=>visibleSkill(d.data())).map(d=>{
+          const base=initial(d.id,d.data());
+          base.instructorUid=uniqueInstructor(us.docs,d.data().owner);
+          return {...base,...byId.get(d.id),skill:skillView(d.data(),d.id)};
+        });
         people=us.docs.filter(d=>d.data().ativo===true).map(d=>({uid:d.id,name:clean(d.data().nome||'Equipe EAD',160),role:roleOf(d.data())||'unassigned'})).filter(p=>role==='admin'||p.role!=='unassigned');
       } else {
         const field=role==='instructor'?'instructorUid':'designerUid';
         const cs=await cards.where(field,'==',uid).get();
         const ss=cs.empty?[]:await db.getAll(...cs.docs.map(d=>skills.doc(d.id)));
         docs=cs.docs.flatMap((d,i)=>ss[i].exists&&visibleSkill(ss[i].data())?[{...d.data(),skill:skillView(ss[i].data(),d.id)}]:[]);
+        if (role==='instructor' && await legacyInstructor(db,me.name)===uid) {
+          const old=await skills.where('owner','==',me.name).get();
+          const refs=old.docs.map(d=>cards.doc(d.id));
+          const existing=refs.length?await db.getAll(...refs):[];
+          old.docs.forEach((d,i)=>{
+            if (!existing[i].exists && visibleSkill(d.data())) {
+              docs.push({...initial(d.id,d.data()),instructorUid:uid,skill:skillView(d.data(),d.id)});
+            }
+          });
+        }
       }
       return res.status(200).json({ok:true,me:{uid,role,name:me.name},people,cards:docs});
     }
@@ -87,10 +111,13 @@ module.exports=async function(req,res) {
         if (!snap.exists || roleOf(snap.data())!==expected) fail(400,'Conta incompatível com a função.');
       }
     }
+    const oldSkill=await skillRef.get();
+    const oldOwner=oldSkill.exists?oldSkill.data().owner:'';
+    const oldUid=await legacyInstructor(db,oldOwner);
     await db.runTransaction(async tx=>{
       const [ss,cs]=await Promise.all([tx.get(skillRef),tx.get(ref)]);
       if (!ss.exists || !visibleSkill(ss.data())) fail(404,'Habilidade não encontrada na trilha.');
-      const c={...initial(id,ss.data()),...(cs.exists?cs.data():{})};
+      const c={...initial(id,ss.data()),...(!cs.exists && ss.data().owner===oldOwner?{instructorUid:oldUid}:{}),...(cs.exists?cs.data():{})};
       if (Number(b.version)!==c.version) fail(409,'Este cartão mudou. Atualize o painel e tente novamente.');
       let note='', event='';
       if (action==='assign') {

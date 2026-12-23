@@ -9,6 +9,10 @@ const orig=Module._load;Module._load=function(p,...args){return p==='firebase-ad
 process.env.VERCEL_ENV='production';const handler=require('../api/production-board.js');
 async function call(uid,body){let status;let out;await handler({method:body?'POST':'GET',headers:{authorization:'Bearer '+uid},body},{setHeader(){},status(n){status=n;return this},json(v){out=v}});return {status,...out}}
 (async()=>{
+rows.skills['2']={id:2,title:'Legado',owner:'Instrutor',curriculum:{role:'I'}};
+assert.equal((await call('i')).cards.length,1);
+assert.equal((await call('x')).cards.length,0);
+delete rows.skills['2'];
 assert.equal((await call('i')).cards.length,0);
 assert.equal((await call('a')).cards.length,1);
 let assign=await call('m',{action:'assign',id:'1',version:0,instructorUid:'i',designerUid:'d'});assert.equal(assign.status,200);
