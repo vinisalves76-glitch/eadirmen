@@ -224,14 +224,21 @@ module.exports = async function handler(req, res) {
       const refs = normalized.map(r=>db.collection(col('skills')).doc(String(r.id)));
       const existing = await db.getAll(...refs);
       const batch = db.batch();
-      let created=0;
+      let created=0, reordered=0;
       normalized.forEach((r,i)=>{
-        if (existing[i].exists) return;
+        if (existing[i].exists) {
+          if (body.reorder === true && existing[i].data().curriculum) {
+            batch.update(refs[i], {'curriculum.sequence':r.curriculum.sequence, updatedAt:nowIso(), audit:trace(profile,'Ordem curricular')});
+            reordered++;
+          }
+          return;
+        }
+        if (body.reorder === true) return;
         batch.create(refs[i], {...r,updatedAt:nowIso(),audit:trace(profile,'Habilidade curricular')});
         created++;
       });
-      if (created) await batch.commit();
-      return res.status(200).json({ok:true,created,skipped:normalized.length-created});
+      if (created || reordered) await batch.commit();
+      return res.status(200).json({ok:true,created,reordered,skipped:normalized.length-created-reordered});
     }
 
     if (action === 'upsert-skill') {
