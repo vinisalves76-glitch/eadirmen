@@ -228,7 +228,12 @@ module.exports = async function handler(req, res) {
       normalized.forEach((r,i)=>{
         if (existing[i].exists) {
           if (body.reorder === true && existing[i].data().curriculum) {
-            batch.update(refs[i], {'curriculum.sequence':r.curriculum.sequence, updatedAt:nowIso(), audit:trace(profile,'Ordem curricular')});
+            const changes = {'curriculum.sequence':r.curriculum.sequence, updatedAt:nowIso(), audit:trace(profile,'Ordem curricular')};
+            if (typeof rows[i].displayTitle === 'string' && rows[i].displayTitle.trim() && rows[i].displayTitle.length <= 160 && Number.isInteger(rows[i].priority) && rows[i].priority >= 1 && rows[i].priority <= 4) {
+              changes['curriculum.displayTitle'] = clean(rows[i].displayTitle,160);
+              changes['curriculum.priority'] = rows[i].priority;
+            }
+            batch.update(refs[i], changes);
             reordered++;
           }
           return;

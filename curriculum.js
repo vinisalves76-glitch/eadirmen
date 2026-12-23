@@ -33,13 +33,13 @@ function renderCurriculum(){
     const stage=document.getElementById('currRole').value;
     const q=normalize(document.getElementById('currSearch').value);
     const target=document.getElementById('currList');target.replaceChildren();
-    const filtered=rows.filter(s=>(!stage||s.curriculum.stage===stage)&&normalize([s.title,s.curriculum.code,s.curriculum.domain].join(' ')).includes(q));
+    const filtered=rows.filter(s=>(!stage||s.curriculum.stage===stage)&&normalize([s.title,s.curriculum.displayTitle,s.curriculum.code,s.curriculum.domain].join(' ')).includes(q));
     let last='';
     for(const s of filtered){
       const c=s.curriculum, group=c.stage+' · '+c.domain;
       if(group!==last){const h=document.createElement('h3');h.textContent=group;target.append(h);last=group;}
       const row=document.createElement('div');row.className='skill';row.style.marginBottom='8px';
-      const title=document.createElement('b');title.textContent=(c.code?c.code+' · ':'')+s.title;row.append(title);
+      const title=document.createElement('b');title.textContent=(c.priority?'Prioridade '+c.priority+' · ':'')+(c.code?'TDV '+c.code+' · ':'Sem código TDV · ')+(c.displayTitle || s.title);row.append(title);
       const detail=document.createElement('p');detail.className='muted';detail.textContent='Ordem '+c.sequence+' · Cargos na matriz: '+c.roles.join(', ')+' · '+c.validation;row.append(detail);
       target.append(row);
     }
