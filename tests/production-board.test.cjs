@@ -1,0 +1,31 @@
+const assert=require('node:assert/strict'),Module=require('node:module');
+const rows={usuarios:{a:{ativo:true,perfil:'admin',nome:'ADM'},i:{ativo:true,perfil:'instructor',nome:'Instrutor'},d:{ativo:true,perfil:'instructor',productionRole:'designer',nome:'Designer'},m:{ativo:true,perfil:'instructor',productionRole:'manager',nome:'Gerente'},x:{ativo:true,perfil:'instructor',nome:'Outro'}},skills:{'1':{title:'Teste',id:1,curriculum:{role:'I'}}},productionCards:{}};
+const snap=(c,id)=>({id,exists:!!rows[c]?.[id],data:()=>rows[c]?.[id]});
+const ref=(c,id)=>({c,id,get:async()=>snap(c,id),update:async v=>Object.assign(rows[c][id],v)});
+const collection=c=>({doc:id=>ref(c,id),get:async()=>({docs:Object.keys(rows[c]||{}).map(id=>snap(c,id))}),orderBy:()=>({limit:()=>({get:async()=>({docs:Object.keys(rows[c]||{}).map(id=>snap(c,id))})})}),where:(f,op,v)=>({get:async()=>{const docs=Object.keys(rows[c]||{}).filter(id=>rows[c][id][f]===v).map(id=>snap(c,id));return {docs,empty:!docs.length}}})});
+const db={collection,getAll:async(...refs)=>refs.map(r=>snap(r.c,r.id)),runTransaction:async fn=>fn({get:async r=>snap(r.c,r.id),set:(r,v)=>{rows[r.c][r.id]=v}})};
+const fake={apps:[1],app:()=>({firestore:()=>db,auth:()=>({verifyIdToken:async t=>({uid:t})})})};
+const orig=Module._load;Module._load=function(p,...args){return p==='firebase-admin'?fake:orig.call(this,p,...args)};
+process.env.VERCEL_ENV='production';const handler=require('../api/production-board.js');
+async function call(uid,body){let status;let out;await handler({method:body?'POST':'GET',headers:{authorization:'Bearer '+uid},body},{setHeader(){},status(n){status=n;return this},json(v){out=v}});return {status,...out}}
+(async()=>{
+assert.equal((await call('i')).cards.length,0);
+assert.equal((await call('a')).cards.length,1);
+let assign=await call('m',{action:'assign',id:'1',version:0,instructorUid:'i',designerUid:'d'});assert.equal(assign.status,200);
+assert.equal((await call('x')).cards.length,0);assert.equal((await call('i')).cards.length,1);
+assert.equal((await call('x',{action:'start',id:'1',version:1})).status,403);
+assert.equal((await call('i',{action:'start',id:'1',version:1})).status,200);
+assert.equal((await call('i',{action:'submit',id:'1',version:2})).status,400);
+assert.equal((await call('i',{action:'save',id:'1',version:2,link:'https://example.com/story'})).status,200);
+assert.equal((await call('i',{action:'submit',id:'1',version:3})).status,200);
+assert.equal((await call('m',{action:'return',id:'1',version:4,note:''})).status,400);
+assert.equal((await call('m',{action:'approve',id:'1',version:4})).status,200);
+assert.equal((await call('d',{action:'save',id:'1',version:5,link:'https://example.com/final'})).status,200);
+assert.equal((await call('d',{action:'submit',id:'1',version:6})).status,200);
+assert.equal((await call('m',{action:'approve',id:'1',version:7})).status,200);
+assert.equal(rows.productionCards['1'].stage,'done');
+assert.equal((await call('i',{action:'assign',id:'1',version:8})).status,403);
+assert.equal((await call('m',{action:'set-role',uid:'x',role:'manager'})).status,403);
+assert.equal((await call('m',{action:'approve',id:'1',version:0})).status,409);
+console.log('Fluxo, acesso, validação e concorrência OK');
+})().catch(e=>{console.error(e);process.exitCode=1});

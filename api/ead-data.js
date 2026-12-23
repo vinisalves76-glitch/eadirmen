@@ -115,6 +115,7 @@ async function reconcileCollection(db, collectionName, items, idGetter, profile,
 module.exports = async function handler(req, res) {
   try {
     const { db, profile } = await requireUser(req);
+    requireAdmin(profile); // Dados legados e importação ficam restritos ao ADM.
 
     if (req.method === 'GET' && String(req.query?.revision || '') === '1') {
       const revision = {};

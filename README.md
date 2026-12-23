@@ -1,32 +1,23 @@
-# EAD Irmen
+# EAD IRMEN
 
-Sistema para gestao do desenvolvimento de microaulas EAD da Irmen.
+Painel de produção de treinamentos EAD ligado à Trilha TDV.
 
-## Objetivo
+## Acesso e funções
 
-Centralizar o planejamento, distribuicao e acompanhamento da producao de habilidades e microaulas, com perfis de Gerente e Instrutor.
+Use o login Firebase já cadastrado. No Kanban, o ADM pode definir a função de produção das contas ativas em **Acessos da equipe**. As funções de instrutor e designer veem somente cartões atribuídos a seus respectivos usuários. Gerentes e ADMs veem a produção completa e podem atribuir responsáveis e aprovar ou devolver entregas.
 
-## Perfis
+## Fluxo
 
-### Gerente
-- Criar, editar, excluir e ordenar habilidades
-- Classificar por nivel: Basica, Intermediaria, Media e Avancada
-- Definir responsaveis
-- Montar metas semanais por instrutor
-- Acompanhar planejamento, producao, revisao e conclusao
-- Gerenciar equipe e usuarios
+A fazer → Storyboard em produção → Aprovação do storyboard → Design em produção → Aprovação final → Finalizado.
 
-### Instrutor
-- Visualizar habilidades atribuidas
-- Consultar metas da semana
-- Preencher o planejamento das microaulas
-- Atualizar o status de desenvolvimento
-- Acompanhar prazos e entregas
+O instrutor inicia o storyboard, salva o link HTTPS e envia para aprovação. O gerente ou ADM atribui o designer e aprova, ou devolve com uma justificativa. O designer salva o link do treinamento e envia para aprovação final. As movimentações ficam no histórico do cartão. A seleção de trabalho é lembrada neste navegador.
 
-## Fluxo inicial
+## Dados
 
-Habilidade -> Microaula -> Planejamento -> Responsavel -> Meta semanal -> Execucao -> Revisao -> Conclusao
+Os cartões são vinculados aos registros da coleção de habilidades existente. A visão geral inclui habilidades visíveis da trilha. Novas atribuições e mudanças de etapa são registradas em `productionCards`. O estado anterior de conclusão só é aproveitado quando o registro anterior contém revisão aprovada e finalização concluída. Os registros antigos e as contas são preservados.
 
-## Status do projeto
+O ambiente de preview usa o prefixo `preview_` nas coleções de habilidades e cartões. Os perfis de login permanecem na coleção `usuarios`.
 
-Prototipo funcional inicial. A proxima fase sera evoluir para autenticacao, banco de dados e permissoes reais.
+## Configuração
+
+A aplicação usa Firebase Authentication e Firebase Admin no servidor. A variável `FIREBASE_SERVICE_ACCOUNT` deve conter o JSON da conta de serviço. O projeto deve ser implantado na Vercel com as funções da pasta `api`.

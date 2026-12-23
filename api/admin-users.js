@@ -153,6 +153,13 @@ module.exports = async function handler(req, res) {
       return res.status(201).json({ ok: true, uid: createdUser.uid, message: 'Login criado com sucesso.' });
     }
 
+    if (action === 'list') {
+      const snap = await db.collection('usuarios').get();
+      return res.status(200).json({ok:true,users:snap.docs.map(d=>{
+        const p=d.data(); return {uid:d.id,nome:clean(p.nome),email:clean(p.email),perfil:clean(p.perfil),ativo:p.ativo===true};
+      })});
+    }
+
     if (!uid) {
       return res.status(400).json({ error: 'Usuario nao informado.' });
     }
