@@ -454,24 +454,8 @@ let fleetShiftLoading=false;
 let fleetShiftLoaded=false;
 let fleetShiftError='';
 
-const defaults={
- trainingDemands:[],
- skills:[
-  {id:1,title:'Identificação dos componentes do sistema hidráulico',level:'Básica',owner:'Vinícius',status:'Em produção',progress:60,duration:'8 min',objective:'Reconhecer os principais componentes hidráulicos.',development:'Apresentação visual dos componentes, função básica e localização na máquina.'},
-  {id:2,title:'Leitura inicial de esquema hidráulico',level:'Intermediária',owner:'Carlos',status:'Planejamento',progress:25,duration:'10 min',objective:'Interpretar símbolos e caminho básico do fluxo.',development:'Explicar símbolos, linhas e sequência de leitura com um circuito simples.'},
-  {id:3,title:'Diagnóstico de baixa pressão hidráulica',level:'Avançada',owner:'Vinícius',status:'Em revisão',progress:85,duration:'12 min',objective:'Aplicar raciocínio de diagnóstico em baixa pressão.',development:'Caso prático com sintoma, hipóteses, pontos de medição e decisão técnica.'},
-  {id:4,title:'Segurança antes da manutenção',level:'Básica',owner:'Mariana',status:'Concluída',progress:100,duration:'7 min',objective:'Executar preparação segura antes da intervenção.',development:'Bloqueio, alívio de energia, EPIs e confirmação da condição segura.'},
-  {id:5,title:'Análise de falhas em sensores',level:'Média',owner:'Carlos',status:'Planejamento',progress:20,duration:'9 min',objective:'Relacionar sintomas elétricos a testes básicos.',development:'Multímetro, alimentação, terra, sinal e comparação com parâmetros esperados.'}
- ],
- plans:[
-  {id:1,person:'Vinícius',skillId:1,week:'Semana atual'},
-  {id:2,person:'Vinícius',skillId:3,week:'Semana atual'},
-  {id:3,person:'Carlos',skillId:2,week:'Semana atual'},
-  {id:4,person:'Mariana',skillId:4,week:'Semana atual'}
- ],
- people:['Vinícius','Carlos','Mariana']
-};
-let data=JSON.parse(localStorage.getItem('ead-irmen-data')||'null')||JSON.parse(JSON.stringify(defaults));
+const defaults={trainingDemands:[],skills:[],plans:[],people:[]};
+let data=JSON.parse(JSON.stringify(defaults));
 let role='';
 let instructorSimulationMode=false;
 let instructorSimulationRealData=null;
@@ -505,11 +489,11 @@ async function loadStructuredEadData(){
   try{
     const result=await eadDataApi();
     eadStructuredNeedsMigration=!!result.needsMigration;
-    if(Array.isArray(result.skills)&&result.skills.length){
+    if(Array.isArray(result.skills)){
       data={
         skills:result.skills,
         plans:Array.isArray(result.plans)?result.plans:[],
-        people:Array.isArray(result.people)&&result.people.length?result.people:data.people,
+        people:Array.isArray(result.people)?result.people:[],
         trainingDemands:Array.isArray(result.trainingDemands)?result.trainingDemands:[]
       };
       cacheLocal();
@@ -527,7 +511,7 @@ async function migrateEadSharedData(){
     const result=await eadDataApi({action:'migrate-shared'});
     data.skills=Array.isArray(result.skills)?result.skills:data.skills;
     data.plans=Array.isArray(result.plans)?result.plans:data.plans;
-    data.people=Array.isArray(result.people)&&result.people.length?result.people:data.people;
+    data.people=Array.isArray(result.people)?result.people:[];
     data.trainingDemands=Array.isArray(result.trainingDemands)?result.trainingDemands:data.trainingDemands;
     eadStructuredNeedsMigration=false;
     eadStructuredLoaded=true;
@@ -583,19 +567,11 @@ async function initCloud(){
       data={
         skills:Array.isArray(remote.skills)?remote.skills:[],
         plans:Array.isArray(remote.plans)?remote.plans:[],
-        people:Array.isArray(remote.people)&&remote.people.length?remote.people:defaults.people,
+        people:Array.isArray(remote.people)?remote.people:[],
         trainingDemands:Array.isArray(remote.trainingDemands)?remote.trainingDemands:[]
       };
       cacheLocal();
     }else{
-      await ref.set({
-        skills:defaults.skills,
-        plans:defaults.plans,
-        people:defaults.people,
-        trainingDemands:defaults.trainingDemands,
-        criadoEm:firebase.firestore.FieldValue.serverTimestamp(),
-        atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()
-      });
       data=JSON.parse(JSON.stringify(defaults));
       cacheLocal();
     }
@@ -612,7 +588,7 @@ async function initCloud(){
       data={
         skills:Array.isArray(remote.skills)?remote.skills:[],
         plans:Array.isArray(remote.plans)?remote.plans:[],
-        people:Array.isArray(remote.people)&&remote.people.length?remote.people:defaults.people,
+        people:Array.isArray(remote.people)?remote.people:[],
         trainingDemands:Array.isArray(remote.trainingDemands)?remote.trainingDemands:[]
       };
       cacheLocal();
